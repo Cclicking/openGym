@@ -43,6 +43,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NfcTagsPlugin.class);
         registerPlugin(WidgetBridgePlugin.class);
         registerPlugin(WatchBridgePlugin.class);
+        if (BuildConfig.VELA) {
+            try {
+                registerPlugin(Class.forName("ch.duartesantos.opengym.VelaBridgePlugin")
+                    .asSubclass(com.getcapacitor.Plugin.class));
+            } catch (ClassNotFoundException e) {
+                throw new IllegalStateException("Missing Xiaomi Vela bridge", e);
+            }
+        }
         registerPlugin(OrientationPlugin.class);
         registerPlugin(ReminderSoundPlugin.class);
         // Text size "Like the phone": the system font scale goes to the page, not to the WebView's zoom.

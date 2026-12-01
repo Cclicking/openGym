@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+def vela = project.hasProperty('vela')
+def velaSdk = file('xms-wearable-lib_1.4_release.aar')
+if (vela && !velaSdk.isFile()) {
+    throw new GradleException('Missing Xiaomi Wearable SDK. See docs/XIAOMI_VELA.md.')
+}
+
 android {
     namespace = "ch.duartesantos.opengym"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,7 +13,8 @@ android {
         buildConfig = true
     }
     defaultConfig {
-        applicationId "ch.duartesantos.opengym"
+        applicationId vela ? "com.click.opengym" : "ch.duartesantos.opengym"
+        buildConfigField "boolean", "VELA", "${vela}"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 46
@@ -35,7 +42,7 @@ android {
             // Test build installs side-by-side with the real app: its own applicationId, so both
             // can live on one device. The name/icon label is overridden by the debug resource
             // overlay in src/debug/res. The release build (the "real" app) is untouched.
-            applicationIdSuffix ".test"
+            if (!vela) applicationIdSuffix ".test"
         }
     }
     // Where the app is installed from. "sideload" is the APK on GitHub and opengym.ch: it checks
@@ -90,6 +97,7 @@ android {
         play.java.srcDirs += ['src/gms/java', 'src/ciq/java']
         // openGym Offline answers "no watch, no Garmin, no packs, no updater" like F-Droid.
         offline.java.srcDirs += ['src/fdroid/java']
+        if (vela) main.java.srcDirs += ['src/vela/java']
     }
     // Plan B for Google Play's background-location review (docs/APP_STORES.md): with
     // -PplayWithoutBackgroundLocation the Play build leaves out ACCESS_BACKGROUND_LOCATION, so no
@@ -100,6 +108,12 @@ android {
     }
 }
 
+if (vela) {
+    androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
+        variant.enable = variant.productFlavors.any { it.second == 'sideload' }
+    }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -107,6 +121,7 @@ repositories {
 }
 
 dependencies {
+    if (vela) implementation files(velaSdk)
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

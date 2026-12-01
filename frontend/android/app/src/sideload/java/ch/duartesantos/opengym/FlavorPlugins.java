@@ -6,6 +6,6 @@ final class FlavorPlugins {
     private FlavorPlugins() {}
 
     static void register(MainActivity activity) {
-        activity.registerFlavorPlugin(InstallPlugin.class);
+        if (!BuildConfig.VELA) activity.registerFlavorPlugin(InstallPlugin.class);
     }
 }

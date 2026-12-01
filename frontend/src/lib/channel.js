@@ -13,7 +13,7 @@
 import { MOBILE } from './mobile.js'
 import { setOfflineBuild } from './build-caps.js'
 
-const NATIVE = new Set(['play', 'fdroid', 'offline'])
+const NATIVE = new Set(['play', 'fdroid', 'offline', 'vela'])
 
 // The Android answer also says whether this build may ask for background location: a Play build
 // made with -PplayWithoutBackgroundLocation (app/build.gradle, Google Play's plan B) can't, so it

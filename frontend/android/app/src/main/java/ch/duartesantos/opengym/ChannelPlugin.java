@@ -17,7 +17,7 @@ public class ChannelPlugin extends Plugin {
     @PluginMethod
     public void get(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("channel", BuildConfig.CHANNEL);
+        ret.put("channel", BuildConfig.VELA ? "vela" : BuildConfig.CHANNEL);
         // false only in a Play build made with -PplayWithoutBackgroundLocation: no gym reminder.
         ret.put("backgroundLocation", BuildConfig.BACKGROUND_LOCATION);
         call.resolve(ret);
