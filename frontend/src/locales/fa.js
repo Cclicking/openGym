@@ -1,5 +1,7 @@
 // Persian UI strings. Keys are the English source strings.
 export default {
+  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Connection status": "وضعیت اتصال",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "ساعت‌ها",
   "Set once": "یک‌بار تنظیم",

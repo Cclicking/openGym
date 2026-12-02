@@ -1,4 +1,17 @@
 export default {
+  "Xiaomi Smart Band 10": "小米手環 10",
+  "Connection status": "連線狀態",
+  "Checking the band connection…": "正在檢查手環連線…",
+  "Connecting a Xiaomi Smart Band 10 requires the Xiaomi-compatible Android build of openGym.": "連接小米手環 10 需要支援小米手環的 openGym Android 版。",
+  "Pair your band in Mi Fitness and keep it nearby with Bluetooth on.": "請在小米運動健康中配對手環，開啟藍牙，並讓手環靠近手機。",
+  "Device permission required": "需要裝置管理權限",
+  "Allow device management in Mi Fitness so openGym can talk to your band.": "請在小米運動健康中允許裝置管理權限，讓 openGym 與手環通訊。",
+  "Install the matching openGym app on the band to sync your workouts.": "請在手環上安裝配套的 openGym App，即可同步訓練。",
+  "With workout sharing on, starting a workout on the phone opens openGym on the band.": "開啟訓練同步後，在手機上開始訓練會自動開啟手環上的 openGym。",
+  "Couldn’t check the band connection": "無法檢查手環連線",
+  "Open Mi Fitness and check that it can connect to your band.": "請開啟小米運動健康，檢查它能否連線至手環。",
+  "These preferences are shared with other watches that support them.": "這些設定也適用於支援相應功能的其他手錶。",
+  "Request device permission again": "重新請求裝置權限",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "手錶",
   "Set once": "設定一次",

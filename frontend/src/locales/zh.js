@@ -1,5 +1,18 @@
 // Simplified Chinese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  "Xiaomi Smart Band 10": "小米手环 10",
+  "Connection status": "连接状态",
+  "Checking the band connection…": "正在检查手环连接…",
+  "Connecting a Xiaomi Smart Band 10 requires the Xiaomi-compatible Android build of openGym.": "连接小米手环 10 需要支持小米手环的 openGym 安卓版。",
+  "Pair your band in Mi Fitness and keep it nearby with Bluetooth on.": "请在小米运动健康中配对手环，打开蓝牙，并让手环靠近手机。",
+  "Device permission required": "需要设备管理权限",
+  "Allow device management in Mi Fitness so openGym can talk to your band.": "请在小米运动健康中允许设备管理权限，让 openGym 与手环通信。",
+  "Install the matching openGym app on the band to sync your workouts.": "请在手环上安装配套的 openGym 应用，即可同步训练。",
+  "With workout sharing on, starting a workout on the phone opens openGym on the band.": "开启训练同步后，在手机上开始训练会自动打开手环上的 openGym。",
+  "Couldn’t check the band connection": "无法检查手环连接",
+  "Open Mi Fitness and check that it can connect to your band.": "请打开小米运动健康，检查它能否连接手环。",
+  "These preferences are shared with other watches that support them.": "这些设置也适用于支持相应功能的其他手表。",
+  "Request device permission again": "重新请求设备权限",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "手表",
   "Set once": "设置一次",

@@ -36,9 +36,44 @@ export function velaSnapshot(S, options) {
   return { v: snap.v, active: { id, name, unit, cur, pausedAt, rest, restPaused, restLeft, restAt, entries: compact } }
 }
 
-export async function startVelaSync(stores) {
-  if (!await isAndroid()) return () => {}
+export function velaBridgeAvailable() {
+  return globalThis.Capacitor?.isPluginAvailable?.('VelaBridge') === true
+}
+
+let bridgePlugin = null
+async function velaBridge() {
+  if (!await isAndroid()) return null
+  if (bridgePlugin) return bridgePlugin
   const { Capacitor, registerPlugin } = await import('@capacitor/core')
-  if (!Capacitor.isPluginAvailable('VelaBridge')) return () => {}
-  return startLinkSync(registerPlugin('VelaBridge'), stores, { health: false, clips: false, activeSnapshot: velaSnapshot })
+  // Capacitor's proxy supplies a method for "then" too. Wrap it so returning from an async
+  // function does not call a nonexistent native VelaBridge.then().
+  if (Capacitor.isPluginAvailable('VelaBridge')) bridgePlugin ??= { native: registerPlugin('VelaBridge') }
+  return bridgePlugin
+}
+
+export async function velaStatus() {
+  let timer
+  try {
+    const bridge = (await velaBridge())?.native
+    if (!bridge) return 'unsupported'
+    const timeout = new Promise(resolve => { timer = setTimeout(resolve, 8000) })
+    const status = await Promise.race([bridge.status(), timeout])
+    if (!status) return 'error'
+    // Older Android shells reported only whether the device link was ready.
+    return status.velaState ?? (status.paired && status.installed ? 'ready' : 'disconnected')
+  } catch {
+    return 'error'
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function retryVelaPermission() {
+  try { await (await velaBridge())?.native.retryPermission() } catch { /* The status check can still report the link. */ }
+}
+
+export async function startVelaSync(stores) {
+  const bridge = (await velaBridge())?.native
+  if (!bridge) return () => {}
+  return startLinkSync(bridge, stores, { health: false, clips: false, activeSnapshot: velaSnapshot })
 }

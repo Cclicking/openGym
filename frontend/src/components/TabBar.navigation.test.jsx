@@ -28,7 +28,7 @@ afterEach(() => {
   useStore.setState({ S: originalS, user: originalUser })
 })
 const tap = async label => {
-  const button = [...host.querySelectorAll('button')].find(b => b.textContent === label)
+  const button = [...host.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === label)
   expect(button).toBeTruthy()
   await act(async () => button.click())
 }

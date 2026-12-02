@@ -1146,8 +1146,8 @@ const extraLinks = new Set()
 
 /**
  * Runs the sync below over another link than the native one: `plugin` answers WatchBridge's calls
- * (status, sendSnapshot, drain, ack, addListener). `health: false` for a watch that has no Apple
- * Health, `clips: false` for one that gets no animations. Returns the stop.
+ * (status, sendSnapshot, openOnWatch, drain, ack, addListener). `health: false` for a watch that
+ * has no Apple Health, `clips: false` for one that gets no animations. Returns the stop.
  */
 export async function startLinkSync (plugin, { useStore, useUI }, opts = {}) {
   const p = { WatchBridge: plugin }
@@ -1315,8 +1315,10 @@ async function runLink (p, { useStore, useUI }, { health = true, clips: withClip
     schedule()
     // The running workout ended or changed here: a start from the watch that waited for it applies now.
     if (prev.S?.active?.id && s.S?.active?.id !== prev.S.active.id) drainWatchEvents()
-    // A workout started on the phone: the watch app opens with it (HealthKit's startWatchApp).
-    if (!activeSnapshot && linked && shouldOpenOnWatch(prev.S?.active, s.S?.active)) Promise.resolve().then(() => p.WatchBridge.openOnWatch({ type: plannedType(s.S.active.entries) || undefined })).catch(() => {})
+    // A new workout on the phone opens the watch app through its own bridge.
+    if (linked && s.ready !== false && prev.ready !== false && !s.tourSandbox && isOn(s.S, 'watch') && shouldOpenOnWatch(prev.S?.active, s.S?.active)) {
+      Promise.resolve().then(() => p.WatchBridge.openOnWatch({ type: plannedType(s.S.active.entries) || undefined })).catch(() => {})
+    }
     // Every row of the running workout gets its id before the watch hears of it (#1162), in a
     // change of its own that nobody counts as an edit. Not the tour's practice workout.
     const st = useStore.getState()

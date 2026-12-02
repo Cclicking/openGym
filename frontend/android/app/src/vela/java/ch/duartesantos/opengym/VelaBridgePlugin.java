@@ -33,9 +33,11 @@ import java.util.Set;
 public final class VelaBridgePlugin extends Plugin {
     private static final String TAG = "OpenGymVela";
     private static final String QUEUE = "events";
+    private static final String APP_ENTRY = "/pages/index";
     private static final int CHUNK_SIZE = 600;
     private static final int MAX_SNAPSHOT = CHUNK_SIZE * 256;
     private static final long CHECK_MS = 5000;
+    private static final long CHECK_TIMEOUT_MS = 8000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable checkNodes = this::checkNodes;
@@ -45,7 +47,9 @@ public final class VelaBridgePlugin extends Plugin {
     private MessageApi messages;
     private NodeApi nodes;
     private String listeningNode;
-    private boolean checking;
+    private String linkState = "checking";
+    private int checkId;
+    private Runnable checkDeadline;
     private boolean closed;
     private long nextStamp;
     private long sending;
@@ -65,62 +69,92 @@ public final class VelaBridgePlugin extends Plugin {
         if (closed) return;
         main.removeCallbacks(checkNodes);
         main.postDelayed(checkNodes, CHECK_MS);
-        if (checking) return;
-        checking = true;
+        if (checkDeadline != null) return;
+        int id = ++checkId;
+        checkDeadline = () -> {
+            finishCheck();
+            if (listeningNode == null) linkState = "error";
+            Log.w(TAG, "Xiaomi link check timed out; will retry");
+        };
+        main.postDelayed(checkDeadline, CHECK_TIMEOUT_MS);
         nodes.getConnectedNodes().addOnSuccessListener(devices -> main.post(() -> {
-            if (closed) return;
+            if (!checking(id)) return;
             String node = devices.isEmpty() ? null : devices.get(0).id;
-            if (node == null || node.equals(listeningNode)) {
-                checking = false;
-                if (node == null) disconnect();
+            if (node == null) {
+                finishCheck();
+                linkState = "disconnected";
+                disconnect();
                 return;
             }
+            if (node.equals(listeningNode)) {
+                finishCheck();
+                return;
+            }
+            if (listeningNode != null) linkState = "checking";
             disconnect();
-            authorize(node);
-        })).addOnFailureListener(error -> main.post(() -> {
-            checking = false;
-            disconnect();
-        }));
+            authorize(node, id);
+        })).addOnFailureListener(error -> linkFailure(id, "Could not list Xiaomi devices", error));
     }
 
-    private void authorize(String node) {
+    private boolean checking(int id) {
+        return !closed && checkDeadline != null && checkId == id;
+    }
+
+    private void finishCheck() {
+        if (checkDeadline != null) main.removeCallbacks(checkDeadline);
+        checkDeadline = null;
+    }
+
+    private void authorize(String node, int id) {
         auth.checkPermission(node, Permission.DEVICE_MANAGER)
             .addOnSuccessListener(granted -> main.post(() -> {
-                if (closed) return;
-                if (Boolean.TRUE.equals(granted)) { listen(node); return; }
-                if (!getActivity().hasWindowFocus() || !requestedPermissions.add(node)) {
-                    checking = false;
-                    return;
+                if (!checking(id)) return;
+                if (Boolean.TRUE.equals(granted)) { listen(node, id); return; }
+
+                finishCheck();
+                linkState = "permission";
+                // Mi Fitness can leave this request pending while the user is away. Keep polling
+                // the device and its permission so returning to openGym can still connect.
+                if (getActivity().hasWindowFocus() && requestedPermissions.add(node)) {
+                    auth.requestPermission(node, Permission.DEVICE_MANAGER)
+                        .addOnSuccessListener(permissions -> main.post(checkNodes))
+                        .addOnFailureListener(error -> Log.w(TAG, "Xiaomi device permission unavailable", error));
                 }
-                auth.requestPermission(node, Permission.DEVICE_MANAGER)
-                    .addOnSuccessListener(permissions -> main.post(() -> {
-                        if (closed) return;
-                        if (permissions != null) for (Permission permission : permissions) {
-                            if (Permission.DEVICE_MANAGER.getName().equals(permission.getName())) {
-                                listen(node);
-                                return;
-                            }
-                        }
-                        checking = false;
-                    }))
-                    .addOnFailureListener(error -> linkFailure("Xiaomi device permission unavailable", error));
             }))
-            .addOnFailureListener(error -> linkFailure("Could not check Xiaomi device permission", error));
+            .addOnFailureListener(error -> linkFailure(id, "Could not check Xiaomi device permission", error));
     }
 
-    private void listen(String node) {
-        messages.addListener(node, (id, data) -> main.post(() -> receive(id, data)))
+    private void listen(String node, int id) {
+        messages.addListener(node, (from, data) -> main.post(() -> receive(from, data)))
             .addOnSuccessListener(ignored -> main.post(() -> {
-                checking = false;
                 if (closed) { messages.removeListener(node); return; }
+                if (!checking(id)) return;
+                finishCheck();
                 listeningNode = node;
+                linkState = "ready";
                 notifyListeners("watchState", new JSObject());
             }))
-            .addOnFailureListener(error -> linkFailure("Xiaomi message listener unavailable", error));
+            .addOnFailureListener(error -> main.post(() -> {
+                if (!checking(id)) return;
+                // The SDK can retain a listener whose registration completed after our deadline.
+                if (error instanceof IllegalStateException && "you have registered".equals(error.getMessage())) {
+                    messages.removeListener(node);
+                }
+                failCheck("Xiaomi message listener unavailable", error);
+            }));
     }
 
-    private void linkFailure(String message, Exception error) {
-        main.post(() -> { checking = false; Log.w(TAG, message, error); });
+    private void linkFailure(int id, String message, Exception error) {
+        main.post(() -> {
+            if (checking(id)) failCheck(message, error);
+        });
+    }
+
+    private void failCheck(String message, Exception error) {
+        finishCheck();
+        linkState = "error";
+        disconnect();
+        Log.w(TAG, message, error);
     }
 
     private void disconnect() {
@@ -138,6 +172,7 @@ public final class VelaBridgePlugin extends Plugin {
         main.post(() -> {
             closed = true;
             main.removeCallbacks(checkNodes);
+            finishCheck();
             disconnect();
         });
     }
@@ -176,7 +211,32 @@ public final class VelaBridgePlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         main.post(() -> {
             boolean linked = listeningNode != null;
-            call.resolve(new JSObject().put("paired", linked).put("installed", linked));
+            call.resolve(new JSObject().put("paired", linked).put("installed", linked).put("velaState", linkState));
+        });
+    }
+
+    @PluginMethod public void retryPermission(PluginCall call) {
+        main.post(() -> {
+            if ("permission".equals(linkState)) {
+                requestedPermissions.clear();
+                checkNodes();
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod public void openOnWatch(PluginCall call) {
+        main.post(() -> {
+            if (listeningNode == null || closed) {
+                call.resolve(new JSObject().put("ok", false));
+                return;
+            }
+            nodes.launchWearApp(listeningNode, APP_ENTRY)
+                .addOnSuccessListener(ignored -> call.resolve(new JSObject().put("ok", true)))
+                .addOnFailureListener(error -> {
+                    Log.w(TAG, "Could not open openGym on the Xiaomi band", error);
+                    call.resolve(new JSObject().put("ok", false));
+                });
         });
     }
 

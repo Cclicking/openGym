@@ -126,11 +126,18 @@ describe('small text that is read, not decoration', () => {
   })
 })
 
+it('the floating Start icon has at least 3:1 contrast on the green button', () => {
+  const css = read('index.css')
+  const button = rule(css, '#tabbar>button.start')
+  expect(token(button, 'background')).toBe('var(--green)')
+  const ink = hex(token(button, 'color'))
+  for (const selector of [':root', ':root[data-theme="light"]', ':root[data-accent="brand"]', ':root[data-theme="light"][data-accent="brand"]']) {
+    expect(ratio(ink, hex(token(rule(css, selector), '--green')))).toBeGreaterThanOrEqual(3)
+  }
+})
+
 describe('status colours as words use their ink shade (light theme, QA 1.4.5)', () => {
   const src = f => readFileSync(resolve(process.cwd(), 'src', f), 'utf8')
-  it('the running clock under the tab bar\'s Start button', () => {
-    expect(rule(read('index.css'), '#tabbar button.start.rec span')).toContain('color:var(--orange-ink)')
-  })
   it('Home\'s Resume tag and the balance check\'s verdicts', () => {
     expect(src('views/Home.jsx')).toMatch(/className="tag" style=\{\{ color: 'var\(--orange-ink\)'/)
     const sb = src('views/StructuralBalance.jsx')

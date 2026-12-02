@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Settings, { SettingsRoute } from './Settings.jsx'
+import { searchSettings } from './settings-pages.js'
+import { readWatchPrefs } from '../lib/watch-settings.js'
+import zh from '../locales/zh.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -22,6 +25,8 @@ const mocks = vi.hoisted(() => {
   state.openHealthConnect = vi.fn(async () => {})
   state.menuSheet = vi.fn()
   state.toast = vi.fn()
+  state.velaStatus = vi.fn()
+  state.retryVelaPermission = vi.fn()
   return state
 })
 vi.mock('../store/useStore.js', () => {
@@ -36,6 +41,11 @@ vi.mock('../store/useUI.js', () => {
   return { useUI }
 })
 vi.mock('./WatchSettings.jsx', () => ({ default: () => <div id="watch-page">watch page</div> }))
+vi.mock('../lib/watch-vela.js', () => ({
+  velaBridgeAvailable: () => true,
+  velaStatus: mocks.velaStatus,
+  retryVelaPermission: mocks.retryVelaPermission,
+}))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(), webauthnOK: () => false, passkeyLogin: vi.fn(), passkeyRegister: vi.fn(), IS_ANDROID: false }))
 vi.mock('../lib/push.js', () => ({ pushSupported: () => false, enablePush: vi.fn(), disablePush: vi.fn(), sendTestPush: vi.fn() }))
 vi.mock('../lib/wakelock.js', () => ({ wakeLockSupported: () => false }))
@@ -66,6 +76,8 @@ beforeEach(() => {
   mocks.S = { unit: 'kg', restSec: 90, restPauseSec: 15, sound: false, effort: 'none', gifSize: 'full', workouts: [], routines: [], exWeights: {} }
   mocks.MOBILE = true
   mocks.android = false
+  mocks.retryVelaPermission.mockClear()
+  mocks.velaStatus.mockResolvedValue('unsupported')
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -73,6 +85,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  localStorage.clear()
+  vi.useRealTimers()
   delete globalThis.Capacitor
 })
 
@@ -118,5 +132,50 @@ describe('Settings → Apple Watch', () => {
     expect(rowWith('Watches')).toBe(true)
     await act(async () => { root.render(<MemoryRouter><Settings page="watches" /></MemoryRouter>) })
     expect(rowWith('Apple Watch')).toBe(true)
+  })
+})
+
+describe('Settings → Watches → Xiaomi Smart Band 10', () => {
+  it('opens from the Android watches list and shows when the build lacks support', async () => {
+    globalThis.Capacitor = { getPlatform: () => 'android' }
+    mocks.android = true
+    await open('/settings/watches')
+    const band = [...host.querySelectorAll('button.lrow')].find(row => row.textContent === 'Xiaomi Smart Band 10')
+    await act(async () => band.click())
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Not in this build')
+    expect(host.querySelector('[role="switch"]')).toBeNull()
+  })
+
+  it('finds the band in Chinese search on Android and keeps the page off the iPhone', async () => {
+    const tr = key => zh[key] || key
+    expect(searchSettings('小米手环', { mobile: true, android: true }, tr)[0]).toMatchObject({ page: 'vela', label: '小米手环 10' })
+    expect(searchSettings('小米手环', { mobile: true, ios: true }, tr)).toEqual([])
+    globalThis.Capacitor = { getPlatform: () => 'ios' }
+    await open('/settings/vela')
+    expect(host.querySelector('#root-page')).toBeTruthy()
+  })
+
+  it('retries permission, follows the device link status and saves the switch values', async () => {
+    vi.useFakeTimers()
+    globalThis.Capacitor = { getPlatform: () => 'android' }
+    mocks.android = true
+    mocks.velaStatus.mockResolvedValue('permission')
+    await open('/settings/vela')
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Device permission required')
+    const retry = [...host.querySelectorAll('button.lrow')].find(row => row.textContent === 'Request device permission again')
+    await act(async () => retry.click())
+    expect(mocks.retryVelaPermission).toHaveBeenCalledOnce()
+    mocks.velaStatus.mockResolvedValue('ready')
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Connected')
+    expect(host.contains(retry)).toBe(false)
+
+    for (const name of ['Open on the watch', 'Send workouts to the watch', 'Tap the wrist when a rest is over']) {
+      const control = host.querySelector(`[role="switch"][aria-label="${name}"]`)
+      expect(control.getAttribute('aria-checked')).toBe('true')
+      await act(async () => control.click())
+      expect(control.getAttribute('aria-checked')).toBe('false')
+    }
+    expect(readWatchPrefs()).toMatchObject({ enabled: false, autoShow: false, restHaptics: false })
   })
 })

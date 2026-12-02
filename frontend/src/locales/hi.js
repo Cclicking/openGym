@@ -1,5 +1,7 @@
 // Hindi UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
+  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Connection status": "कनेक्शन की स्थिति",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "घड़ियाँ",
   "Set once": "एक बार सेट करें",

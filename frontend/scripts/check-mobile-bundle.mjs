@@ -9,6 +9,7 @@
  *   - the flavour tag the mobile build writes into index.html (vite.config.js, `opengym-flavor`),
  *   - every script and stylesheet index.html loads, present beside it,
  *   - a stamped service worker (no `__BUILD__` left in sw.js),
+ *   - Android's listed Capacitor plugins are linked by Gradle,
  *   - every exercise still and animation the bundle asks for, by name (check-app-media.mjs, #962).
  *
  * Usage: node scripts/check-mobile-bundle.mjs [frontend dir]   — exit code 1 on any problem. */
@@ -40,7 +41,25 @@ export function checkCopy(dir) {
 
 export function checkMobileBundle(root) {
   const copies = COPIES.map(rel => join(root, rel)).filter((dir, i) => i === 0 || existsSync(dir))
-  return copies.flatMap(checkCopy)
+  return [...copies.flatMap(checkCopy), ...checkAndroidPlugins(root)]
+}
+
+function checkAndroidPlugins(root) {
+  const app = join(root, 'android', 'app')
+  const assets = join(app, 'src', 'main', 'assets')
+  const gradle = join(app, 'capacitor.build.gradle')
+  if (!existsSync(join(assets, 'public')) || !existsSync(gradle)) return []
+  const manifest = join(assets, 'capacitor.plugins.json')
+  if (!existsSync(manifest)) return [`${manifest}: missing plugin list. Run cap sync android.`]
+
+  // cap copy updates the plugin list without changing Gradle. A missing class in that list
+  // makes Capacitor abort registration of all plugins loaded from it.
+  const linked = new Set(Array.from(readFileSync(gradle, 'utf8').matchAll(/\bimplementation\s+project\(':([^']+)'\)/g), m => m[1]))
+  const plugins = new Set(JSON.parse(readFileSync(manifest, 'utf8')).map(plugin => plugin.pkg))
+  return [...plugins].flatMap(pkg => {
+    const module = pkg.replace(/^@/, '').replaceAll('/', '-')
+    return linked.has(module) ? [] : [`${gradle}: ${pkg} is in capacitor.plugins.json but is not linked. Run cap sync android.`]
+  })
 }
 
 /** The exercise media of every copy, against the catalogue (check-app-media.mjs). */

@@ -96,8 +96,7 @@
      scale .95-.98; APPLE §1: feedback on touch-down, never on release). */
   --press-scale:.97; --press-scale-sm:.92; --press-scale-card:.985;
   --press-fill:var(--surface-2);
-  /* Kept apart on purpose: a switch stretches its knob (the iPhone's own press), the tab bar's
-     start button scales its disc, and a control that already sits on --surface-2 (the timer's
+  /* A switch stretches its knob, and a control that already sits on --surface-2 (the timer's
      buttons, a set's go button, the today row) fills one step further, to --surface-3. */
 
   /* The system bars the page is drawn under. env() is all a browser and the iOS app give; the
@@ -107,9 +106,16 @@
      the bars does not count them twice. */
   --sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));
   --sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
   /* height of the connection indicator under the status bar, 0 while there is none — set by
      components/SyncBanner.jsx. Whatever starts at the top of the screen starts below it. */
   --conn:0px;
+  --page-top-space:8px;
+  --primary-toolbar-height:max(52px,3.25rem);
+  --dock-gap:12px;
+  --dock-height:54px;
+  --dock-clearance:calc(var(--dock-rendered-height,var(--dock-height)) + 2 * var(--dock-gap));
 }
 
 :root[data-theme="light"] {
@@ -310,15 +316,15 @@ button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp butto
 
 /* ---------------------------------------------------------------- layout -- */
 #app{
-  padding:calc(var(--sat) + var(--conn) + 8px) var(--pad) calc(88px + var(--sab));
+  padding:calc(var(--sat) + var(--conn) + var(--page-top-space)) var(--pad) calc(var(--dock-clearance) + var(--sab));
   max-width:560px;margin:0 auto;
 }
 /* Android 15 with the keyboard up: room to scroll the last field on a page above the keys.
    The tab bar stays where it is, under the keyboard, rather than riding up on it. */
-:root[data-native-kb] #app,:root[data-native-kb] body.resting #app,:root[data-native-kb] body.no-tabbar.resting #app{padding-bottom:calc(88px + var(--native-kb))}
+:root[data-native-kb] #app,:root[data-native-kb] body.resting #app,:root[data-native-kb] body.no-tabbar.resting #app{padding-bottom:calc(var(--dock-clearance) + var(--native-kb))}
 /* Keep the last workout controls clear of the mobile overlays without adding a second
    screenful of blank scroll space. The stacked rest timer needs the larger reserve. */
-body.resting #app{padding-bottom:calc(166px + var(--sab))}
+body.resting #app{padding-bottom:calc(var(--dock-clearance) + 78px + var(--sab))}
 /* The workout screen has no tab bar (App.jsx): only the docked rest bar, when it is there. */
 body.no-tabbar #app{padding-bottom:calc(24px + var(--sab))}
 body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
@@ -333,6 +339,8 @@ body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
 .wk-end .lrow+.lrow::before{inset-inline-start:46px}
 @keyframes viewfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 #app > .page.vfade{animation:viewfade var(--med) var(--ease)}
+/* The Android edge pull offsets the route's content and keeps fixed elements viewport-relative. */
+#app > .page > .page-in.edge-pull{position:relative;top:var(--edge-pull,0px)}
 /* Drilling into a settings page and back (App.jsx pageMotion): the iPhone's own push and pop.
    The page slides, the window never scrolls sideways while it does. */
 /* Only the page moves: no background and no edge shadow, not even during the slide. The page sits
@@ -428,6 +436,61 @@ button.conn:active{filter:brightness(1.12)}
    in two and Ladders ran off the screen (full QA 146). Each keeps one line, and the row wraps. */
 .hdr.lib-hdr .lib-hdr-btns{flex-wrap:wrap;row-gap:6px;min-width:0}
 .hdr.lib-hdr .lib-hdr-btns .btn{white-space:nowrap}
+
+.hdr.primary-toolbar{
+  --header-overhang:calc(24px * var(--title-progress,0));
+  --header-fade:calc(36px * var(--title-progress,0));
+  --header-tint:calc(100% - 12% * var(--title-progress,0));
+  --header-filter:blur(calc(16px * var(--title-progress,0)));
+  position:sticky;top:0;z-index:24;align-items:center;
+  display:grid;grid-template-columns:1fr minmax(0,max-content) 1fr;
+  min-height:calc(var(--sat) + var(--conn) + var(--primary-toolbar-height));
+  margin:calc(-1 * (var(--sat) + var(--conn) + var(--page-top-space))) calc(-1 * var(--pad)) 0;
+  padding-top:calc(var(--sat) + var(--conn));
+  padding-left:max(var(--pad),var(--sal));padding-right:max(var(--pad),var(--sar));
+}
+/* Stats fades below the section navigation, so the two sticky rows meet at full tint. */
+.primary-toolbar:has(~ .stats-index),.stats-index{
+  --header-tint:94%;--header-filter:saturate(180%) blur(10px);
+}
+.primary-toolbar:has(~ .stats-index){--header-overhang:0px;--header-fade:0px}
+.primary-toolbar::before,.stats-index::before{
+  --header-fade-start:calc(100% - var(--header-fade));
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  inset:0 0 calc(-1 * var(--header-overhang));
+  background:linear-gradient(var(--bg) var(--header-fade-start),transparent);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and ((mask-image:none) or (-webkit-mask-image:none)){
+  .primary-toolbar::before,.stats-index::before{
+    background:var(--bg);background:color-mix(in srgb,var(--bg) var(--header-tint),transparent);
+    -webkit-backdrop-filter:var(--header-filter);backdrop-filter:var(--header-filter);
+    -webkit-mask-image:linear-gradient(#000 var(--header-fade-start),transparent);
+    mask-image:linear-gradient(#000 var(--header-fade-start),transparent);
+  }
+}
+.primary-toolbar-copy{
+  grid-column:2;grid-row:1;min-width:0;text-align:center;line-height:var(--lh-title);
+  opacity:var(--title-progress,0);
+}
+.primary-toolbar-copy>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.primary-toolbar-title{font-size:var(--fs-body);font-weight:600}
+.primary-toolbar-subtitle{font-size:var(--fs-caption);color:var(--label-2)}
+.primary-toolbar>.hdr-actions{grid-column:3;grid-row:1;justify-self:end;min-width:max-content}
+.primary-toolbar .hdr-actions .iconbtn{width:44px;height:44px;background:transparent;font-size:1.5rem}
+.primary-toolbar .hdr-actions .iconbtn:active{background:var(--surface-2)}
+.hdr.primary-title{margin:2px 0 14px}
+.primary-title h1{font-size:2rem;font-weight:400;line-height:var(--lh-title);letter-spacing:normal}
+.primary-title .sub{font-size:.875rem;margin-top:2px}
+.primary-title-copy{
+  flex:1 0 100%;padding-inline:max(0px,26px - var(--pad));
+  opacity:calc(1 - var(--title-progress,0));
+}
+.primary-title.lib-hdr{row-gap:8px}
+:root:has(.page:not(.under) .primary-toolbar){scroll-padding-top:calc(var(--sat) + var(--conn) + var(--primary-toolbar-height) + 8px)}
+@media (min-width:840px), (min-width:600px) and (min-aspect-ratio:5/6){
+  .primary-toolbar-copy{opacity:1}
+  .primary-title .primary-title-copy{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 
 .iconbtn{
   width:36px;height:36px;border-radius:50%;flex:none;
@@ -681,66 +744,62 @@ h4.sec{
 .weekly-volume-toggle[aria-expanded="true"] .icn{transform:rotate(180deg)}
 
 /* ----------------------------------------------------------- tab bar ----- */
-/* Nearly opaque, and deliberately so. At the old 72% the page read straight through the bar
-   and the labels had to compete with whatever was scrolling behind them — nobody needs to read
-   the content under a navigation bar. 94% keeps a hint of movement behind the glass without
-   letting text through. The blur is also down from 24px to 10px: this is a fixed element, so
-   the WebView recomposites the blurred region on every scroll frame, and on Android that is
-   the single most expensive thing on the screen. See @supports below for the no-blur case. */
 #tabbar{
-  position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:0;z-index:50;
-  display:flex;justify-content:space-around;align-items:flex-end;
-  padding:7px 6px calc(6px + var(--sab));
-  background:var(--bg-el);background:color-mix(in srgb,var(--bg-el) 94%,transparent);
-  -webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
-  border-top:var(--hair) solid var(--sep-op);
+  position:fixed;z-index:50;bottom:calc(var(--sab) + var(--dock-gap));
+  left:max(var(--dock-gap),var(--sal));right:max(var(--dock-gap),var(--sar));
+  max-width:360px;margin-inline:auto;
+  display:flex;gap:var(--dock-gap);pointer-events:none;
 }
-:root[data-theme="light"] #tabbar{background:rgba(249,249,251,.94)}
-/* 11px: the minimum text size Apple's HIG gives for iOS (11 pt) */
-#tabbar button{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
-  color:var(--label-2);font-size:var(--fs-caption2);font-weight:500;letter-spacing:.005em;padding-top:3px;
-  transition:color var(--fast);
+/* Keep Start on the right while the tabs and labels follow the app's reading direction. */
+[dir="rtl"] #tabbar{flex-direction:row-reverse}
+#tabbar>.tab-pill,#tabbar>button.start{
+  min-height:var(--dock-height);border-radius:999px;
+  border:var(--hair) solid var(--raised-line);background:var(--surface-raised);
+  box-shadow:0 8px 28px -8px rgba(0,0,0,.42);pointer-events:auto;
 }
-/* The inactive tint is semi-transparent, so wherever two strokes cross inside an
-   icon (the calendar's hangers over its frame, the divider's caps on its sides)
-   the alpha doubled up and the icon read as a stack of loose layers. Carrying the
-   fade on the <svg> instead of in the stroke colour flattens the icon first and
-   fades it as one shape — and it does that for every icon, not just this one. */
-#tabbar button .icn{font-size:1.5625rem;--icon-stroke:1.65;color:var(--label)}
-#tabbar button.on{color:var(--acc-ink)}
-#tabbar button.on .icn{--icon-stroke:2;color:inherit;opacity:1}
+.tab-pill{
+  --tab-indicator:rgba(255,255,255,.12);--tab-pressed:rgba(255,255,255,.26);
+  flex:1;min-width:0;padding:3px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+}
+:root[data-theme="light"] .tab-pill{
+  --tab-indicator:rgba(0,0,0,.06);--tab-pressed:rgba(0,0,0,.16);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  #tabbar>.tab-pill{
+    background:var(--surface-raised);background:color-mix(in srgb,var(--surface-raised) 82%,transparent);
+    border-color:rgba(255,255,255,.28);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.25),0 8px 28px -8px rgba(0,0,0,.42);
+    -webkit-backdrop-filter:saturate(145%) blur(18px);backdrop-filter:saturate(145%) blur(18px);
+  }
+}
+.tab-pill button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-width:0;min-height:44px;padding:3px 4px;border-radius:999px;
+  color:var(--label);text-align:center;font-size:var(--fs-caption2);line-height:1.15;letter-spacing:0;
+  transition:background var(--fast);
+}
+.tab-pill button.on{background:var(--tab-indicator);font-weight:600}
+.tab-pill button:active{background:var(--tab-pressed)}
+.tab-pill button.on .icn{--icon-stroke:2.25}
+#tabbar button:focus-visible{outline-offset:-2px}
+.tab-label{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%;overflow:hidden;overflow-wrap:anywhere}
 /* A connection problem while the banner is switched off (Settings → Show connection status):
    a dot on the Home tab and on the Settings gear. */
 #tabbar .tab-ic{position:relative;display:inline-flex}
+.tab-ic .icn{font-size:25px;--icon-stroke:1.75}
 .tab-dot{
   position:absolute;top:-1px;right:-3px;width:8px;height:8px;border-radius:50%;
   background:var(--orange);box-shadow:0 0 0 2px var(--bg-el);pointer-events:none;
 }
 .iconbtn .tab-dot{top:5px;right:5px;box-shadow:0 0 0 2px var(--bg)}
-#tabbar button.start{margin-top:-24px}
-#tabbar button.start .cir{
-  width:52px;height:52px;border-radius:50%;background:var(--acc);color:var(--on-acc);
-  display:flex;align-items:center;justify-content:center;position:relative;
-  box-shadow:0 6px 18px -4px var(--acc);box-shadow:0 6px 18px -4px color-mix(in srgb,var(--acc) 55%,transparent);
-  transition:transform var(--fast) var(--ease);
+#tabbar>button.start{
+  width:var(--dock-height);height:var(--dock-height);flex:none;align-self:center;display:grid;place-items:center;
+  background:var(--green);color:#000;transition:transform var(--fast) var(--ease);
 }
-#tabbar button.start:active .cir{transform:scale(.93)}
-#tabbar button.start .cir .icn{font-size:1.625rem;--icon-stroke:2;color:inherit;opacity:1}
-#tabbar button.start span{color:var(--acc-ink);font-weight:600}
-#tabbar button.start .tab-time{font-variant-numeric:tabular-nums}
-/* `.cir` is itself a <span>, so the label rules above and below reach it too and
-   outrank the `.cir` block — which is how the running state ended up painting an
-   orange play glyph onto an orange disc. Both states restate their own colour.
-   The disc is orange in either theme, so its glyph is black, not `--on-acc`. */
-#tabbar button.start .cir{color:var(--on-acc)}
-#tabbar button.start.rec .cir{background:var(--orange);color:#000;box-shadow:0 6px 18px -4px var(--orange);box-shadow:0 6px 18px -4px color-mix(in srgb,var(--orange) 55%,transparent)}
-#tabbar button.start.rec span{color:var(--orange-ink)}   /* the running clock is read: #ff9500 was 2.1:1 on the light bar */
-#tabbar button.start.rec .cir::after{
-  content:'';position:absolute;inset:0;border-radius:50%;
-  border:2px solid var(--orange);animation:ping 1.9s var(--ease) infinite;
-}
-@keyframes ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+#tabbar>button.start:focus-visible{outline-color:currentColor}
+#tabbar>button.start:active{transform:scale(var(--press-scale-sm))}
+#tabbar>button.start .icn{font-size:28px;fill:currentColor;stroke-width:1.5}
 
 /* NOTE on every backdrop-filter pair in this file: the -webkit- line comes first and the
    standard property last, which is the order a prefixed/standard pair wants — whichever is
@@ -751,8 +810,6 @@ h4.sec{
    never had it, and "reduce transparency" accessibility settings drop it. Those surfaces go
    fully opaque instead. Keep this in sync with the rules above. */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  #tabbar{background:var(--bg-el)}
-  :root[data-theme="light"] #tabbar{background:#f9f9fb}
   #timer{background:var(--surface-raised)}
   #toast{background:var(--surface-2)}
 }
@@ -760,14 +817,14 @@ h4.sec{
    is missing; a browser that has it keeps the bars see-through even with Reduce Transparency on.
    Same opaque fills, on every translucent surface. */
 @media (prefers-reduced-transparency: reduce){
-  #tabbar,#timer,#toast,.conn-bar,.whdr.stick,.stats-index,.tr-bulk,.gl-sticky{-webkit-backdrop-filter:none;backdrop-filter:none}
+  #tabbar>.tab-pill,.primary-toolbar::before,.stats-index::before,#timer,#toast,.conn-bar,.whdr.stick,.tr-bulk,.gl-sticky{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .primary-toolbar::before,.stats-index::before{bottom:0;background:var(--bg);-webkit-mask-image:none;mask-image:none}
   .pp-pill{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.78)}
   .tr-bulk{background:var(--bg-el)}
-  #tabbar{background:var(--bg-el)}
-  :root[data-theme="light"] #tabbar{background:#f9f9fb}
+  #tabbar>.tab-pill{background:var(--surface-raised)}
   #timer{background:var(--surface-raised)}
   #toast{background:var(--surface-2)}
-  .conn-bar,.whdr.stick,.stats-index,.gl-sticky{background:var(--bg)}
+  .conn-bar,.whdr.stick,.gl-sticky{background:var(--bg)}
   /* The badges over an animation and the dim behind a sheet: no frost, and the badge gets a
      darker pill so its white text no longer depends on what the picture shows behind it. */
   .exmedia .gifhint,.exmedia .giftoggle,.mback{-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -1294,17 +1351,15 @@ body.chips-dragging *{cursor:inherit}
    with the screen edge from the first pixel, and given the page's own ground plus a light blur so
    the rows scrolling underneath read as underneath. The connection indicator, when there is
    one, sits over its top (--conn) and its content starts below it. */
-/* Stats' sticky index (Stats.jsx StatsIndex, P5): the page ground with the bars' frost, edge to
-   edge, held under the status bar; each part keeps its heading clear of it when jumped to. */
+/* Stats' index sits below the compact title bar. Jumps clear both sticky rows. */
 .stats-index{
-  position:sticky;top:calc(var(--sat) + var(--conn));z-index:20;
+  --header-overhang:16px;--header-fade:var(--header-overhang);
+  position:sticky;top:calc(var(--sat) + var(--conn) + var(--primary-toolbar-height));z-index:20;
   margin:-6px calc(-1 * var(--pad)) 10px;padding:6px var(--pad) 8px;
-  background:var(--bg);background:color-mix(in srgb,var(--bg) 94%,transparent);
-  -webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
 }
 /* A jump to a part, and a control reached by Tab, stop clear of the sticky index. One root
    padding does both; a scroll-margin on the parts as well would add up to twice the gap. */
-:root:has(.stats-index){scroll-padding-top:calc(var(--sat) + var(--conn) + 62px)}
+:root:has(.page:not(.under) .stats-index){scroll-padding-top:calc(var(--sat) + var(--conn) + var(--primary-toolbar-height) + 62px)}
 .stats-sect+.stats-sect{margin-top:26px}
 .stats-sect-h{font-size:var(--fs-title3);font-weight:700;letter-spacing:var(--ls-title);line-height:var(--lh-title);margin:0 2px 12px}
 .whdr.stick{
@@ -2147,7 +2202,7 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
    no tab bar (body.no-tabbar, App.jsx), the bar is docked to the bottom edge; anywhere else it
    sits just above the tab bar. */
 #timer{
-  position:fixed;inset-inline-start:12px;inset-inline-end:12px;bottom:calc(88px + var(--sab));z-index:60;
+  position:fixed;inset-inline-start:12px;inset-inline-end:12px;bottom:calc(var(--dock-clearance) + var(--sab));z-index:60;
   /* nearly opaque: the set rows underneath were reading through the old 82% and made the
      clock hard to pick out mid-set. The blur stays, so it still sits above the page. */
   background:var(--surface-raised);background:color-mix(in srgb,var(--surface-raised) 97%,transparent);
@@ -2926,7 +2981,7 @@ button.mchip{border:none;font:inherit;font-size:var(--fs-caption);cursor:pointer
 /* --- toast --- */
 #toast{
   position:fixed;left:50%;transform:translateX(-50%) translateY(6px);
-  bottom:calc(96px + var(--sab));z-index:200;
+  bottom:calc(var(--dock-clearance) + 8px + var(--sab));z-index:200;
   background:var(--surface-2);background:color-mix(in srgb,var(--surface-2) 88%,transparent);
   -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
   /* 22px, not a pill radius: one line (about 41px high) still reads as a pill, and a toast that
@@ -2957,7 +3012,7 @@ body.no-tabbar.resting #toast{bottom:calc(100px + var(--sab))}
    without one. Visibility goes last on the way out, so a hidden button takes no taps or focus.
    The Halloween decorations live at the top of the screen and on the cards, never down here. */
 #totop{
-  position:fixed;inset-inline-end:max(16px,calc(50vw - 264px));bottom:calc(80px + var(--sab));z-index:45;
+  position:fixed;inset-inline-end:max(16px,calc(50vw - 264px));bottom:calc(var(--dock-clearance) + var(--sab));z-index:45;
   width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
   background:var(--surface-raised);color:var(--acc-ink);border:var(--hair) solid var(--raised-line);
   box-shadow:0 8px 22px -8px rgba(0,0,0,.5);
@@ -2972,11 +3027,11 @@ body.no-tabbar.resting #toast{bottom:calc(100px + var(--sab))}
 #totop:active{transform:scale(var(--press-scale-sm))}
 #totop:focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
 #totop .icn{font-size:1.3125rem;--icon-stroke:2.1}
-body.resting #totop{bottom:calc(172px + var(--sab))}
+body.resting #totop{bottom:calc(var(--dock-clearance) + 84px + var(--sab))}
 /* While it shows, the page ends a button's height further up, so the last row's controls scroll
    out from under it rather than sitting beneath it. */
-body.totop-on #app{padding-bottom:calc(144px + var(--sab))}
-body.totop-on.resting #app{padding-bottom:calc(232px + var(--sab))}
+body.totop-on #app{padding-bottom:calc(var(--dock-clearance) + 56px + var(--sab))}
+body.totop-on.resting #app{padding-bottom:calc(var(--dock-clearance) + 144px + var(--sab))}
 
 /* ---------------------------------------------------------------- misc --- */
 .empty{text-align:center;color:var(--label-2);padding:44px 20px;font-size:var(--fs-subhead);line-height:1.45}
@@ -3310,9 +3365,10 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 /* --------------------------------------------------- desktop (≥1000px) --- */
 .cols{display:block}
 @media (min-width:1000px){
-  #app{max-width:1080px;padding-top:calc(var(--conn) + 32px);padding-bottom:calc(128px + var(--sab))}
+  :root{--page-top-space:32px}
+  #app{max-width:1080px;padding-bottom:calc(var(--dock-clearance) + 40px + var(--sab))}
   .conn-row{max-width:640px}   /* the width of the .narrow pages below it */
-  body.resting #app{padding-bottom:calc(220px + var(--sab))}
+  body.resting #app{padding-bottom:calc(var(--dock-clearance) + 132px + var(--sab))}
   body.no-tabbar #app{padding-bottom:calc(40px + var(--sab))}
   body.no-tabbar.resting #app{padding-bottom:calc(130px + var(--sab))}
   .workout-end-spacer{height:40px}
@@ -3328,21 +3384,15 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .narrow{max-width:640px;margin:0 auto}
   .tiles{grid-template-columns:repeat(4,1fr)}
   .cols .tiles,.center .tiles{grid-template-columns:1fr 1fr}   /* a 300px dialog has no room for four */
-  #tabbar{
-    left:50%;right:auto;bottom:16px;transform:translateX(-50%);width:520px;
-    border:var(--hair) solid var(--sep-op);border-radius:var(--r-xl);
-    padding:7px 10px 9px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5);
-  }
-  #tabbar button.start{margin-top:-26px}
   .sheet{left:50%;right:auto;margin-left:-320px;width:640px;border-radius:var(--r-xl) var(--r-xl) 0 0}
   .center{width:340px}
   .center.wide{width:440px}
-  #timer{left:50%;right:auto;margin-left:-260px;width:520px;bottom:112px}
+  #timer{left:50%;right:auto;margin-left:-260px;width:520px;bottom:calc(var(--dock-clearance) + 24px + var(--sab))}
   /* Back to top: at the end of the wide column, level with the floating tab bar and clear of it,
      so the page's own 128px at the bottom already keeps the last row out from under it. */
   #totop,body.resting #totop{inset-inline-end:max(16px,calc(50vw - 540px + var(--pad)));bottom:calc(20px + var(--sab))}
-  body.totop-on #app{padding-bottom:calc(128px + var(--sab))}
-  body.totop-on.resting #app{padding-bottom:calc(220px + var(--sab))}
+  body.totop-on #app{padding-bottom:calc(var(--dock-clearance) + 40px + var(--sab))}
+  body.totop-on.resting #app{padding-bottom:calc(var(--dock-clearance) + 132px + var(--sab))}
   body.no-tabbar #timer{left:50%;right:auto;bottom:16px;border-radius:var(--r-xl);padding-bottom:10px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5)}
   .exmedia img,.exmedia video{height:380px}
   .hm-wrap{display:flex;flex-direction:column;align-items:center}
@@ -3986,7 +4036,7 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .tr-pill.good{--pill:var(--green)}
 .tr-pill.warn{--pill:var(--orange)}
 .tr-pill.info{--pill:var(--blue)}
-.tr-bulk{position:sticky;bottom:calc(96px + var(--sab));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 10px 10px 16px;
+.tr-bulk{position:sticky;bottom:calc(var(--dock-clearance) + 8px + var(--sab));z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 10px 10px 16px;
   border-radius:var(--r-lg);background:var(--bg-el);background:color-mix(in srgb,var(--bg-el) 82%,transparent);backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);
   box-shadow:0 8px 30px rgba(0,0,0,.28),inset 0 0 0 var(--hair) var(--raised-line);font-weight:600}
 .tr-hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:28px 18px 32px;background:var(--surface);border-radius:var(--r-card)}

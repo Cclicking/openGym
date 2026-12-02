@@ -17,11 +17,15 @@ describe('the system bars on Android', () => {
     expect(css).toMatch(/--sab:max\(env\(safe-area-inset-bottom,0px\),var\(--native-sab,0px\)\);/)
   })
 
-  it('nothing reads env(safe-area-inset-*) around the two variables', () => {
+  it('reads safe-area insets through the shared variables', () => {
     const dir = new URL('../', import.meta.url)
+    const declaredInsets = css.match(/--sa[btlr]:[^;]+;/g)?.join('') || ''
+    expect(declaredInsets.match(/env\(safe-area-inset-[a-z]+/g)).toEqual([
+      'env(safe-area-inset-bottom', 'env(safe-area-inset-top', 'env(safe-area-inset-left', 'env(safe-area-inset-right',
+    ])
     for (const f of readdirSync(dir).filter(n => n.endsWith('.css'))) {
-      const uses = read('../' + f).match(/env\(safe-area-inset-[a-z]+/g) || []
-      expect({ f, uses }).toEqual({ f, uses: f === 'index.css' ? ['env(safe-area-inset-bottom', 'env(safe-area-inset-top'] : [] })
+      const contents = read('../' + f).replace(/--sa[btlr]:[^;]+;/g, '')
+      expect(contents, f).not.toMatch(/env\(safe-area-inset-[a-z]+/)
     }
   })
 

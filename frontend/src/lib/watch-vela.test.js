@@ -1,7 +1,22 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
 import { ackedIds, applyEvents, bindWatchActions, bindWatchAppActions, patchSetIn, _resetWatchSync } from './watch-sync.js'
-import { velaSnapshot } from './watch-vela.js'
+import { startVelaSync, velaSnapshot, velaStatus } from './watch-vela.js'
+
+const native = vi.hoisted(() => ({
+  // Capacitor makes arbitrary property reads callable, including the Promise protocol's `then`.
+  then: vi.fn((_resolve, reject) => reject(new Error('VelaBridge.then() is not implemented'))),
+  status: vi.fn(),
+  drain: vi.fn(async () => ({ events: [] })),
+  addListener: vi.fn(async () => ({ remove() {} })),
+  sendSnapshot: vi.fn(async () => ({ sent: true })),
+}))
+vi.mock('./mobile.js', async importOriginal => ({ ...await importOriginal(), isAndroid: async () => true }))
+vi.mock('@capacitor/core', async importOriginal => ({
+  ...await importOriginal(),
+  Capacitor: { isPluginAvailable: name => name === 'VelaBridge' },
+  registerPlugin: () => native,
+}))
 
 const now = 1_800_000_000_000
 const phoneState = () => ({
@@ -50,4 +65,32 @@ it('preserves a per-set no-timer override and the transition rest', () => {
   const [one, two] = velaSnapshot(S).active.entries[0].sets
   expect(one).toMatchObject({ restSec: 0, transitionSec: 0 })
   expect(two).toMatchObject({ restSec: 45, transitionSec: 20 })
+})
+
+it('recovers on the next status check when the Android bridge fails to answer', async () => {
+  vi.useFakeTimers()
+  try {
+    native.status.mockImplementationOnce(() => new Promise(() => {}))
+    const delayed = velaStatus()
+    await vi.waitFor(() => expect(native.status).toHaveBeenCalled())
+    await vi.advanceTimersByTimeAsync(8000)
+    await expect(delayed).resolves.toBe('error')
+    native.status.mockResolvedValueOnce({ velaState: 'ready' })
+    await expect(velaStatus()).resolves.toBe('ready')
+    expect(native.then).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
+
+it('sends a running workout through the Capacitor bridge without calling then on it', async () => {
+  vi.useFakeTimers()
+  native.status.mockResolvedValue({ paired: true, installed: true, velaState: 'ready' })
+  const useStore = { getState: () => ({ S: phoneState() }), subscribe: () => () => {} }
+  const useUI = { getState: () => ({ timer: null }), subscribe: () => () => {} }
+  const stop = await startVelaSync({ useStore, useUI })
+  try {
+    await vi.runAllTimersAsync()
+    expect(native.then).not.toHaveBeenCalled()
+    expect(native.addListener).toHaveBeenCalledWith('watchState', expect.any(Function))
+    expect(JSON.parse(native.sendSnapshot.mock.lastCall[0].json).active.id).toBe('phone-workout')
+  } finally { stop(); vi.useRealTimers() }
 })

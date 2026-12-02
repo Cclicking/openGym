@@ -25,15 +25,26 @@ const copy = (prefix, html, { sw = 'const CACHE = "og-1a2b3c"' } = {}) => ({
   [`${prefix}/assets/index-x.css`]: '',
   [`${prefix}/sw.js`]: sw,
 })
+const androidPlugins = (linked = true) => ({
+  'android/app/capacitor.build.gradle': `dependencies {\n${linked ? "    implementation project(':capacitor-splash-screen')\n" : ''}}\n`,
+  'android/app/src/main/assets/capacitor.plugins.json': JSON.stringify([
+    { pkg: '@capacitor/splash-screen', classpath: 'com.capacitorjs.plugins.splashscreen.SplashScreenPlugin' },
+  ]),
+})
 const check = files => {
   const dir = tree(files)
-  try { return checkMobileBundle(dir).map(p => p.replace(dir + '/', '')) }
+  try { return checkMobileBundle(dir).map(p => p.replaceAll('\\', '/').replace(dir.replaceAll('\\', '/') + '/', '')) }
   finally { rmSync(dir, { recursive: true, force: true }) }
 }
 
 describe('check-mobile-bundle', () => {
   it('passes a mobile build synced into android', () => {
-    expect(check({ ...copy('dist', MOBILE_HTML), ...copy('android/app/src/main/assets/public', MOBILE_HTML) })).toEqual([])
+    expect(check({ ...copy('dist', MOBILE_HTML), ...copy('android/app/src/main/assets/public', MOBILE_HTML), ...androidPlugins() })).toEqual([])
+  })
+
+  it('fails when the plugin list includes a plugin Gradle does not link', () => {
+    expect(check({ ...copy('dist', MOBILE_HTML), ...copy('android/app/src/main/assets/public', MOBILE_HTML), ...androidPlugins(false) }))
+      .toEqual(['android/app/capacitor.build.gradle: @capacitor/splash-screen is in capacitor.plugins.json but is not linked. Run cap sync android.'])
   })
 
   it('fails when the synced index.html is the web build (two builds into one dist/)', () => {

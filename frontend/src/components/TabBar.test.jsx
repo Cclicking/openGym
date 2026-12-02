@@ -36,6 +36,7 @@ afterEach(() => {
 })
 
 const tabs = () => [...host.querySelectorAll('#tabbar button')]
+const startButton = () => host.querySelector('#tabbar > .start')
 
 describe('the tab bar across a store write', () => {
   it('keeps the very same buttons instead of rebuilding them every tick', () => {
@@ -55,10 +56,11 @@ describe('the tab bar across a store write', () => {
     act(() => { root.render(<TabBar onStart={() => {}} />) })
     expect(tabs()[0].className).toBe('on')
     expect(tabs()[1].className).toBe('')
-    expect(tabs()[2].className).toBe('start')
+    expect(startButton().getAttribute('aria-label')).toBe('Start')
+    expect(tabs()[0].getAttribute('aria-current')).toBe('true')
 
     act(() => { useStore.getState().update(s => { s.active = { id: 'a', entries: [], cur: 0 } }, false) })
-    expect(tabs()[2].className).toBe('start rec')
+    expect(startButton().getAttribute('aria-label')).toBe('Resume')
     expect(tabs()[0].className).toBe('on')
   })
 })
@@ -88,33 +90,29 @@ describe('the connection dot on Home', () => {
 describe('the tab icons and labels', () => {
   const icon = el => el.querySelector('svg')?.getAttribute('data-icon')
   const label = el => el.querySelector('span:last-child').textContent
-  it('labels every tab and uses one icon per concept', () => {
+  it('groups the four destinations and puts the Start action after them', () => {
     act(() => { root.render(<TabBar onStart={() => {}} />) })
-    expect(tabs().map(icon)).toEqual(['house', 'calendar', 'play', 'chart', 'dumbbell'])
-    expect(tabs().map(label)).toEqual(['Home', 'Plan', 'Start', 'Stats', 'Exercises'])
-
-    act(() => { useStore.getState().update(s => { s.active = { id: 'a', entries: [], cur: 0 } }, false) })
-    expect(icon(tabs()[2])).toBe('play')
-    expect(label(tabs()[2])).toBe('Resume')
+    const destinations = [...host.querySelectorAll('#tabbar nav button')]
+    expect(destinations.map(icon)).toEqual(['house', 'calendar', 'chart', 'dumbbell'])
+    expect(destinations.map(label)).toEqual(['Home', 'Plan', 'Stats', 'Exercises'])
+    expect(tabs().at(-1)).toBe(startButton())
+    expect(icon(startButton())).toBe('play')
+    expect(startButton().textContent).toBe('')
+    expect(startButton().getAttribute('aria-label')).toBe('Start')
   })
 
-  it('shows a minimized session’s running time, still named Resume', () => {
-    vi.useFakeTimers()
-    try {
-      vi.setSystemTime(new Date(2026, 9, 5, 18, 0, 0))
-      act(() => { useStore.getState().update(s => { s.active = { id: 'a', entries: [], cur: 0, start: Date.now() - 754_000 } }, false) })
-      act(() => { root.render(<TabBar onStart={() => {}} />) })
-      const start = tabs()[2]
-      expect(label(start)).toBe('12:34')
-      expect(start.getAttribute('aria-label')).toBe('Resume')
-      act(() => { vi.advanceTimersByTime(2000) })
-      expect(label(start)).toBe('12:36')
-      expect(tabs()[2]).toBe(start)   // the same button, only its text ticks
+  it('keeps the play icon and names the action after minimizing a workout', () => {
+    act(() => { root.render(<TabBar onStart={() => {}} />) })
+    const start = startButton()
+    act(() => { useStore.getState().update(s => { s.active = { id: 'a', entries: [], cur: 0, start: Date.now() - 754_000 } }, false) })
+    expect(startButton()).toBe(start)
+    expect(icon(start)).toBe('play')
+    expect(start.textContent).toBe('')
+    expect(start.getAttribute('aria-label')).toBe('Resume')
 
-      // a past workout being edited has no clock running
-      act(() => { useStore.getState().update(s => { s.active.editingWorkoutId = 'w1' }, false) })
-      expect(label(tabs()[2])).toBe('Edit workout')
-    } finally { vi.useRealTimers() }
+    act(() => { useStore.getState().update(s => { s.active.editingWorkoutId = 'w1' }, false) })
+    expect(start.getAttribute('aria-label')).toBe('Edit workout')
+    expect(start.textContent).toBe('')
   })
 })
 

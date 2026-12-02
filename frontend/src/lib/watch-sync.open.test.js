@@ -10,8 +10,9 @@ vi.mock('./health-sync.js', () => ({
   onHealthChange: cb => { health.listeners.add(cb); return () => health.listeners.delete(cb) },
 }))
 
-import { shouldOpenOnWatch, startWatchSync, applyEvents, bindWatchAppActions, _setWatchPluginForTest, _resetWatchSync, OPEN_ON_WATCH_WINDOW_MS } from './watch-sync.js'
+import { shouldOpenOnWatch, startLinkSync, startWatchSync, applyEvents, bindWatchAppActions, _setWatchPluginForTest, _resetWatchSync, OPEN_ON_WATCH_WINDOW_MS } from './watch-sync.js'
 import { WATCH_DEFAULTS, writeWatchPrefs } from './watch-settings.js'
+import { velaSnapshot } from './watch-vela.js'
 
 const now = 1_800_000_000_000
 const live = (over = {}) => ({ id: 'w-9', start: now - 1000, entries: [], ...over })
@@ -69,6 +70,29 @@ function bridge({ installed = true } = {}) {
     addListener: vi.fn(async () => ({ remove: () => {} })),
   }
 }
+
+it('opens the Xiaomi band once per new workout while workout sharing and auto-open are on', async () => {
+  const b = bridge()
+  const S = { unit: 'kg', restSec: 90, workouts: [], active: null }
+  const useStore = store({ S })
+  const stop = await startLinkSync(b, { useStore, useUI: store({ timer: null }) }, {
+    health: false, clips: false, activeSnapshot: velaSnapshot,
+  })
+  const start = (id, extra = {}) => useStore.setState({ S: { ...S, active: live({ id, start: Date.now(), ...extra }) } })
+  try {
+    start('w-vela')
+    start('w-vela', { cur: 1 })
+    await Promise.resolve()
+    expect(b.openOnWatch).toHaveBeenCalledOnce()
+
+    writeWatchPrefs({ autoShow: false })
+    start('w-vela-manual')
+    writeWatchPrefs({ autoShow: true, enabled: false })
+    start('w-vela-no-sharing')
+    await Promise.resolve()
+    expect(b.openOnWatch).toHaveBeenCalledOnce()
+  } finally { stop() }
+})
 
 describe('startWatchSync', () => {
   const S0 = { unit: 'kg', restSec: 90, workouts: [], routines: [], active: null }
