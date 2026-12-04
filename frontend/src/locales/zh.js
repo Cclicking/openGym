@@ -1,6 +1,7 @@
 // Simplified Chinese UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
-  "Xiaomi Smart Band 10": "小米手环 10",
+  "Auto recognition beta": "自动识别beta",
+  "Xiaomi Bands & Watches": "小米环表",
   "Connection status": "连接状态",
   "Checking the band connection…": "正在检查手环连接…",
   "Connecting a Xiaomi Smart Band 10 requires the Xiaomi-compatible Android build of openGym.": "连接小米手环 10 需要支持小米手环的 openGym 安卓版。",

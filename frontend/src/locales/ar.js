@@ -1,6 +1,7 @@
 // Arabic UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
-  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Auto recognition beta": "التعرّف التلقائي (تجريبي)",
+  "Xiaomi Bands & Watches": "Xiaomi Bands & Watches",
   "Connection status": "حالة الاتصال",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "الساعات",

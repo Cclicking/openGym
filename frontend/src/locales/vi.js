@@ -1,6 +1,7 @@
 // Vietnamese UI strings. Generated for openGym.
 export default {
-  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Auto recognition beta": "Nhận diện tự động (beta)",
+  "Xiaomi Bands & Watches": "Xiaomi Bands & Watches",
   "Connection status": "Trạng thái kết nối",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "Đồng hồ",

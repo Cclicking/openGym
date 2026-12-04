@@ -1,6 +1,7 @@
 // Turkish UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
-  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Auto recognition beta": "Otomatik tanıma (beta)",
+  "Xiaomi Bands & Watches": "Xiaomi Bands & Watches",
   "Connection status": "Bağlantı durumu",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "Saatler",

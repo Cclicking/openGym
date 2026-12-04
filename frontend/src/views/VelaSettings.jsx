@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Row, Section, Switch } from '../components/ui.jsx'
 import { t } from '../lib/i18n.js'
-import { onWatchPrefs, readWatchPrefs, writeWatchPrefs } from '../lib/watch-settings.js'
+import { onWatchPrefs, readWatchPrefs, setVelaRecognition, writeWatchPrefs } from '../lib/watch-settings.js'
 import { retryVelaPermission, velaStatus } from '../lib/watch-vela.js'
 
 const connection = {
@@ -38,6 +38,11 @@ export default function VelaSettingsPage() {
       {status === 'permission' && <Row icon="repeat" iconTint="var(--blue)"
         title={t('Request device permission again')} onClick={retryVelaPermission} />}
     </Section>
+    {status && status !== 'unsupported' && <Section>
+      <Row icon="bolt" iconTint="var(--green)" title={t('Auto recognition beta')}>
+        <Switch checked={prefs.velaRecognition?.enabled !== false} onChange={setVelaRecognition} aria-label={t('Auto recognition beta')} />
+      </Row>
+    </Section>}
     {status && status !== 'unsupported' && <Section footer={t('These preferences are shared with other watches that support them.')}>
       <Row icon="watch" iconTint="var(--grey)" title={t('Send workouts to the watch')}>
         <Switch checked={prefs.enabled} onChange={enabled => set({ enabled })} aria-label={t('Send workouts to the watch')} />

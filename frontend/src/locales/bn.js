@@ -1,6 +1,7 @@
 // Bengali UI strings. Keys are the English source strings (see lib/i18n.js).
 export default {
-  "Xiaomi Smart Band 10": "Xiaomi Smart Band 10",
+  "Auto recognition beta": "স্বয়ংক্রিয় শনাক্তকরণ (বেটা)",
+  "Xiaomi Bands & Watches": "Xiaomi Bands & Watches",
   "Connection status": "সংযোগের অবস্থা",
   // --- Settings first screen in groups (#1105) ---
   "Watches": "ঘড়ি",

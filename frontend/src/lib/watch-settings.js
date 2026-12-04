@@ -35,6 +35,7 @@ export const onWatchPrefs = fn => { listeners.add(fn); return () => listeners.de
 const emit = () => { for (const fn of listeners) { try { fn() } catch { /* a listener's problem */ } } }
 
 const read = (key, storage) => { try { return JSON.parse(storage?.getItem(key) || 'null') } catch { return null } }
+const validRecognition = value => typeof value?.enabled === 'boolean' && Number.isSafeInteger(value.at) && value.at > 0
 
 export function readWatchPrefs(storage = globalThis.localStorage) {
   const v = read(WATCH_PREFS_KEY, storage) || {}
@@ -44,6 +45,7 @@ export function readWatchPrefs(storage = globalThis.localStorage) {
     restHaptics: v.restHaptics !== false,
     crown: v.crown === 'weight' ? 'weight' : 'reps',
     show: showOf(v.show),
+    ...(validRecognition(v.velaRecognition) ? { velaRecognition: v.velaRecognition } : {}),
   }
 }
 
@@ -55,6 +57,20 @@ export function writeWatchPrefs(patch, storage = globalThis.localStorage) {
   try { storage?.setItem(WATCH_PREFS_KEY, JSON.stringify(next)) } catch { /* private mode: for this run */ }
   emit()
   return next
+}
+
+export function setVelaRecognition(enabled) {
+  const at = Math.max(Date.now(), (readWatchPrefs().velaRecognition?.at || 0) + 1)
+  writeWatchPrefs({ velaRecognition: { enabled, at } })
+}
+
+export function mergeVelaRecognition(incoming) {
+  if (!validRecognition(incoming)) return
+  const current = readWatchPrefs().velaRecognition
+  // Both ends resolve same-millisecond edits to off, even if messages arrive in a different order.
+  if (!current || incoming.at > current.at || (incoming.at === current.at && current.enabled && !incoming.enabled)) {
+    writeWatchPrefs({ velaRecognition: { enabled: incoming.enabled, at: incoming.at } })
+  }
 }
 
 /** Whether a Garmin with the openGym app was there the last time the link looked. */

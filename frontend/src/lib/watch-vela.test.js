@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { ackedIds, applyEvents, bindWatchActions, bindWatchAppActions, patchSetIn, _resetWatchSync } from './watch-sync.js'
 import { startVelaSync, velaSnapshot, velaStatus } from './watch-vela.js'
+import { readWatchPrefs, setVelaRecognition, writeWatchPrefs } from './watch-settings.js'
 
 const native = vi.hoisted(() => ({
   // Capacitor makes arbitrary property reads callable, including the Promise protocol's `then`.
@@ -92,5 +93,43 @@ it('sends a running workout through the Capacitor bridge without calling then on
     expect(native.then).not.toHaveBeenCalled()
     expect(native.addListener).toHaveBeenCalledWith('watchState', expect.any(Function))
     expect(JSON.parse(native.sendSnapshot.mock.lastCall[0].json).active.id).toBe('phone-workout')
+  } finally { stop(); vi.useRealTimers() }
+})
+
+it('exchanges recognition preferences without a workout and converges after a disconnect', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(now)
+  let status = { paired: false, installed: false }
+  native.status.mockImplementation(async () => status)
+  native.sendSnapshot.mockClear()
+  const useStore = { getState: () => ({ S: { ...phoneState(), active: null } }), subscribe: () => () => {} }
+  const useUI = { getState: () => ({ timer: null }), subscribe: () => () => {} }
+  const stop = await startVelaSync({ useStore, useUI })
+  try {
+    const stateChanged = native.addListener.mock.calls.filter(([name]) => name === 'watchState').at(-1)[1]
+    const lastSnapshot = () => JSON.parse(native.sendSnapshot.mock.lastCall[0].json)
+    writeWatchPrefs({ enabled: false })
+    setVelaRecognition(false)
+    await vi.runAllTimersAsync()
+    expect(native.sendSnapshot).not.toHaveBeenCalled()
+
+    status = { paired: true, installed: true, recognition: { enabled: true, at: now - 10 } }
+    stateChanged()
+    await vi.runAllTimersAsync()
+    expect(lastSnapshot()).toMatchObject({ active: null, settings: { recognition: { enabled: false, at: now } } })
+
+    status.recognition = { enabled: true, at: now + 100 }
+    stateChanged()
+    await vi.runAllTimersAsync()
+    expect(readWatchPrefs().velaRecognition).toEqual(status.recognition)
+    expect(lastSnapshot().settings.recognition).toEqual(status.recognition)
+
+    vi.setSystemTime(now + 100)
+    setVelaRecognition(false)
+    await vi.runAllTimersAsync()
+    expect(lastSnapshot().settings.recognition).toEqual({ enabled: false, at: now + 101 })
+    stateChanged()
+    await vi.runAllTimersAsync()
+    expect(readWatchPrefs().velaRecognition).toEqual({ enabled: false, at: now + 101 })
   } finally { stop(); vi.useRealTimers() }
 })

@@ -3,6 +3,7 @@ import { setSpanAt, supersetUnits } from './history.js'
 import { pyramidRestFor } from './pyramid.js'
 import { ownSetRest, restSecFor, sideRestFor, transitionRestFor, warmupRestSecFor } from './supersetFlow.js'
 import { buildSnapshot, startLinkSync } from './watch-sync.js'
+import { mergeVelaRecognition } from './watch-settings.js'
 
 export function velaSnapshot(S, options) {
   const snap = buildSnapshot(S, options)
@@ -75,5 +76,8 @@ export async function retryVelaPermission() {
 export async function startVelaSync(stores) {
   const bridge = (await velaBridge())?.native
   if (!bridge) return () => {}
-  return startLinkSync(bridge, stores, { health: false, clips: false, activeSnapshot: velaSnapshot })
+  return startLinkSync(bridge, stores, {
+    health: false, clips: false, activeSnapshot: velaSnapshot,
+    onLinkStatus: status => mergeVelaRecognition(status?.recognition),
+  })
 }

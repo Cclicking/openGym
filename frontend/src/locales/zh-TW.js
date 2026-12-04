@@ -1,5 +1,6 @@
 export default {
-  "Xiaomi Smart Band 10": "小米手環 10",
+  "Auto recognition beta": "自動識別beta",
+  "Xiaomi Bands & Watches": "小米環錶",
   "Connection status": "連線狀態",
   "Checking the band connection…": "正在檢查手環連線…",
   "Connecting a Xiaomi Smart Band 10 requires the Xiaomi-compatible Android build of openGym.": "連接小米手環 10 需要支援小米手環的 openGym Android 版。",

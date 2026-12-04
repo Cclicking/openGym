@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Settings, { SettingsRoute } from './Settings.jsx'
 import { searchSettings } from './settings-pages.js'
-import { readWatchPrefs } from '../lib/watch-settings.js'
+import { mergeVelaRecognition, readWatchPrefs } from '../lib/watch-settings.js'
 import zh from '../locales/zh.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -135,12 +135,12 @@ describe('Settings → Apple Watch', () => {
   })
 })
 
-describe('Settings → Watches → Xiaomi Smart Band 10', () => {
+describe('Settings → Watches → Xiaomi Bands & Watches', () => {
   it('opens from the Android watches list and shows when the build lacks support', async () => {
     globalThis.Capacitor = { getPlatform: () => 'android' }
     mocks.android = true
     await open('/settings/watches')
-    const band = [...host.querySelectorAll('button.lrow')].find(row => row.textContent === 'Xiaomi Smart Band 10')
+    const band = [...host.querySelectorAll('button.lrow')].find(row => row.textContent === 'Xiaomi Bands & Watches')
     await act(async () => band.click())
     expect(host.querySelector('[role="status"]')?.textContent).toBe('Not in this build')
     expect(host.querySelector('[role="switch"]')).toBeNull()
@@ -148,7 +148,9 @@ describe('Settings → Watches → Xiaomi Smart Band 10', () => {
 
   it('finds the band in Chinese search on Android and keeps the page off the iPhone', async () => {
     const tr = key => zh[key] || key
-    expect(searchSettings('小米手环', { mobile: true, android: true }, tr)[0]).toMatchObject({ page: 'vela', label: '小米手环 10' })
+    expect(searchSettings('小米手环', { mobile: true, android: true }, tr)[0]).toMatchObject({ page: 'vela', label: '小米环表' })
+    expect(searchSettings('小米环表', { mobile: true, android: true }, tr)[0]).toMatchObject({ page: 'vela', label: '小米环表' })
+    expect(searchSettings('自动识别beta', { mobile: true, android: true, vela: true }, tr)[0]).toMatchObject({ page: 'vela', label: '自动识别beta' })
     expect(searchSettings('小米手环', { mobile: true, ios: true }, tr)).toEqual([])
     globalThis.Capacitor = { getPlatform: () => 'ios' }
     await open('/settings/vela')
@@ -170,12 +172,14 @@ describe('Settings → Watches → Xiaomi Smart Band 10', () => {
     expect(host.querySelector('[role="status"]')?.textContent).toBe('Connected')
     expect(host.contains(retry)).toBe(false)
 
-    for (const name of ['Open on the watch', 'Send workouts to the watch', 'Tap the wrist when a rest is over']) {
+    for (const name of ['Open on the watch', 'Send workouts to the watch', 'Tap the wrist when a rest is over', 'Auto recognition beta']) {
       const control = host.querySelector(`[role="switch"][aria-label="${name}"]`)
       expect(control.getAttribute('aria-checked')).toBe('true')
       await act(async () => control.click())
       expect(control.getAttribute('aria-checked')).toBe('false')
     }
-    expect(readWatchPrefs()).toMatchObject({ enabled: false, autoShow: false, restHaptics: false })
+    expect(readWatchPrefs()).toMatchObject({ enabled: false, autoShow: false, restHaptics: false, velaRecognition: { enabled: false } })
+    await act(async () => mergeVelaRecognition({ enabled: true, at: readWatchPrefs().velaRecognition.at + 1 }))
+    expect(host.querySelector('[role="switch"][aria-label="Auto recognition beta"]').getAttribute('aria-checked')).toBe('true')
   })
 })

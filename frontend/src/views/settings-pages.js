@@ -33,7 +33,7 @@ export const PAGES = {
   // The Android app: the Wear OS watch app is its own package next to it (views/WearSettings.jsx).
   wear: { title: 'Wear OS watch', icon: 'watch', tint: 'var(--grey)', mod: 'watch', parent: 'watches', kw: 'wear os wearos galaxy watch pixel watch samsung oneplus ticwatch fossil pair pairing connect sync wrist' },
   garmin: { title: 'Garmin', icon: 'watch', tint: 'var(--blue)', mod: 'watch', parent: 'watches', kw: 'garmin connect iq forerunner fenix epix venu vivoactive instinct enduro marq watch pair' },
-  vela: { title: 'Xiaomi Smart Band 10', icon: 'watch', tint: 'var(--orange)', mod: 'watch', parent: 'watches', kw: 'xiaomi mi band miband smart band vela mi fitness pair sync 小米手环 小米手環' },
+  vela: { title: 'Xiaomi Bands & Watches', icon: 'watch', tint: 'var(--orange)', mod: 'watch', parent: 'watches', kw: 'xiaomi mi band miband smart band 10 vela mi fitness pair sync 小米手环 小米手環 小米手表 小米手錶' },
   zepp: { title: 'Zepp OS watch', icon: 'watch', tint: 'var(--orange)', mod: 'watch' },
   data: { title: 'Data & backup', icon: 'folder', tint: 'var(--blue)' },
   about: { title: 'About & updates', icon: 'info', tint: 'var(--grey)' },
@@ -350,6 +350,7 @@ export const SEARCH = [
   // Garmin
   { page: 'garmin', title: 'Send workouts to the watch', icon: 'watch', tint: 'var(--grey)', kw: 'garmin send workouts watch' },
   { page: 'vela', title: 'Connection status', icon: 'watch', tint: 'var(--grey)', kw: 'xiaomi mi fitness pair permission connect', when: c => c.android },
+  { page: 'vela', title: 'Auto recognition beta', icon: 'bolt', tint: 'var(--green)', kw: 'xiaomi rep counting 自动识别 自動識別', when: c => c.vela },
   { page: 'vela', title: 'Send workouts to the watch', icon: 'watch', tint: 'var(--grey)', kw: 'xiaomi sync workout', when: c => c.vela },
   { page: 'vela', title: 'Open on the watch', icon: 'bolt', tint: 'var(--green)', kw: 'xiaomi launch automatically open workout start', when: c => c.vela },
   { page: 'vela', title: 'Tap the wrist when a rest is over', icon: 'vibrate', tint: 'var(--indigo)', kw: 'xiaomi rest timer vibration haptics', when: c => c.vela },

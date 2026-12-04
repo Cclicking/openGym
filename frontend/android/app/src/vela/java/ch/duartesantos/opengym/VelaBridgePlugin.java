@@ -33,6 +33,8 @@ import java.util.Set;
 public final class VelaBridgePlugin extends Plugin {
     private static final String TAG = "OpenGymVela";
     private static final String QUEUE = "events";
+    private static final String RECOGNITION_AT = "recognitionAt";
+    private static final String RECOGNITION_ENABLED = "recognitionEnabled";
     private static final String APP_ENTRY = "/pages/index";
     private static final int CHUNK_SIZE = 600;
     private static final int MAX_SNAPSHOT = CHUNK_SIZE * 256;
@@ -183,11 +185,14 @@ public final class VelaBridgePlugin extends Plugin {
             Object raw = new JSONTokener(new String(data, StandardCharsets.UTF_8)).nextValue();
             JSONObject msg = raw instanceof JSONObject ? (JSONObject) raw : new JSONObject(String.valueOf(raw));
             if (msg.optInt("v") != 1) return;
-            if ("hello".equals(msg.optString("kind"))) {
+            String kind = msg.optString("kind");
+            if ("hello".equals(kind)) {
+                saveRecognition(msg.optJSONObject("recognition"));
                 notifyListeners("watchState", new JSObject());
                 return;
             }
-            if (!"events".equals(msg.optString("kind"))) return;
+            if (!"events".equals(kind)) return;
+            if (saveRecognition(msg.optJSONObject("recognition"))) notifyListeners("watchState", new JSObject());
             JSONArray incoming = msg.optJSONArray("events");
             if (incoming == null || incoming.length() > 8) return;
             JSONArray queue = readQueue();
@@ -206,12 +211,25 @@ public final class VelaBridgePlugin extends Plugin {
         }
     }
 
+    private boolean saveRecognition(JSONObject preference) {
+        if (preference == null || !(preference.opt("enabled") instanceof Boolean) || !(preference.opt("at") instanceof Number)) return false;
+        long at = preference.optLong("at");
+        if (at <= 0 || at > 9_007_199_254_740_991L || preference.optDouble("at") != at) return false;
+        boolean enabled = preference.optBoolean("enabled");
+        long previous = disk.getLong(RECOGNITION_AT, 0);
+        if (at < previous || (at == previous && (enabled || !disk.getBoolean(RECOGNITION_ENABLED, true)))) return false;
+        return disk.edit().putLong(RECOGNITION_AT, at).putBoolean(RECOGNITION_ENABLED, enabled).commit();
+    }
+
     private JSONArray readQueue() { return WatchEventQueue.parse(disk.getString(QUEUE, "")); }
 
     @PluginMethod public void status(PluginCall call) {
         main.post(() -> {
             boolean linked = listeningNode != null;
-            call.resolve(new JSObject().put("paired", linked).put("installed", linked).put("velaState", linkState));
+            JSObject status = new JSObject().put("paired", linked).put("installed", linked).put("velaState", linkState);
+            long at = disk.getLong(RECOGNITION_AT, 0);
+            if (at > 0) status.put("recognition", new JSObject().put("at", at).put("enabled", disk.getBoolean(RECOGNITION_ENABLED, true)));
+            call.resolve(status);
         });
     }
 

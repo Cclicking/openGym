@@ -1157,7 +1157,7 @@ export async function startLinkSync (plugin, { useStore, useUI }, opts = {}) {
   return () => { extraLinks.delete(p); stop() }
 }
 
-async function runLink (p, { useStore, useUI }, { health = true, clips: withClips = true, garmin: withGarmin = false, activeSnapshot = null } = {}) {
+async function runLink (p, { useStore, useUI }, { health = true, clips: withClips = true, garmin: withGarmin = false, activeSnapshot = null, onLinkStatus = null } = {}) {
   getStateRef = () => useStore.getState()
   uiRef = useUI
   // `sentAt`: when the last snapshot went, for the next change to go at once (sendSoon).
@@ -1191,7 +1191,12 @@ async function runLink (p, { useStore, useUI }, { health = true, clips: withClip
   }
   const checkLink = async () => {
     const was = linked
-    try { const st = await p.WatchBridge.status(); linked = !!(st && st.paired && st.installed); garmin = withGarmin && linked && !!st.garmin } catch { linked = false; garmin = false }
+    try {
+      const st = await p.WatchBridge.status()
+      linked = !!(st && st.paired && st.installed)
+      garmin = withGarmin && linked && !!st.garmin
+      onLinkStatus?.(st)
+    } catch { linked = false; garmin = false }
     if (withGarmin) writeGarminLink(garmin)
     // A watch that is new here (the app just installed on it, or reinstalled): it has nothing yet,
     // so the snapshot goes again even when it is the same as the last one sent.
@@ -1223,7 +1228,7 @@ async function runLink (p, { useStore, useUI }, { health = true, clips: withClip
       snap.now = Date.now()
       // Apple Health on the watch pauses with the Health module, as the phone's own sync does.
       const hOn = healthOn && isOn(S, 'health')
-      snap.settings = activeSnapshot ? { restHaptics: prefs.restHaptics }
+      snap.settings = activeSnapshot ? { restHaptics: prefs.restHaptics, recognition: prefs.velaRecognition }
         : { ...settingsForWatch(prefs, hOn), ...watchExtras(S, prefs.show), forgotten: forgottenForWatch(readForgottenPrefs(), gymReminderOn()) }
       // Forgotten workouts: the phone left the gym during this workout (the watch asks at once).
       if (!activeSnapshot && snap.active?.id) {
